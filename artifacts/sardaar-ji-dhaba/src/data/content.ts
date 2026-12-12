@@ -1,4 +1,5 @@
 import { franchiseFee, franchiseFormats, franchiseRoyalty, formatRupees } from './franchise';
+import { extraBlogGuides, type BlogAuthor } from './blogGuides';
 
 export type MenuItem = {
   id: string;
@@ -23,6 +24,14 @@ export type BlogPost = {
   keywords: string;
   seoTitle?: string;
   seoDescription?: string;
+  primaryKeyword?: string;
+  secondaryKeywords?: string[];
+  canonicalUrl?: string;
+  indexable?: boolean;
+  schemaType?: 'BlogPosting' | 'Article';
+  faqs?: { question: string; answer: string }[];
+  status?: 'draft' | 'published';
+  author?: BlogAuthor;
   ingredients?: string[];
   method?: string[];
   tips?: string[];
@@ -1207,7 +1216,7 @@ const legacyRecipeDetails: Record<string, Pick<BlogPost, 'ingredients' | 'method
   },
 };
 
-export const stories: BlogPost[] = [...baseStories, ...additionalStories, ...newStories.slice(0, 10)]
+export const stories: BlogPost[] = [...extraBlogGuides, ...baseStories, ...additionalStories, ...newStories.slice(0, 10)]
   .map(story => ({ ...story, ...(legacyRecipeDetails[story.id] ?? {}) }))
   .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''));
 

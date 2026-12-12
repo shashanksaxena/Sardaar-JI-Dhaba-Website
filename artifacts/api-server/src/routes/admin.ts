@@ -1,11 +1,16 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { Router, type Request, type Response } from "express";
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import express, { Router, type Request, type Response } from "express";
+import { parseBlogPost, type ManagedBlogPost } from "../lib/blog";
 import { getMongoDatabase } from "../lib/mongo";
 
 const router = Router();
 const sessionCookie = "sardaar_admin_session";
 
 type AdminSession = { tokenHash: string; username: string; createdAt: Date; expiresAt: Date };
+type BlogAsset = { id: string; contentType: string; bytes: Buffer; filename: string; createdAt: Date };
+
+const maxBlogImageBytes = 5 * 1024 * 1024;
+const allowedBlogImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function hashToken(token: string) {
     return createHash("sha256").update(token).digest("hex");
@@ -72,6 +77,99 @@ router.get("/admin/summary", requireAdmin, async (_req, res) => {
     } catch (error) {
         _req.log.error({ error }, "Could not load admin summary");
         res.status(503).json({ message: "Admin data is temporarily unavailable. Check the database connection." });
+    }
+});
+
+router.get("/admin/blogs", requireAdmin, async (req, res) => {
+    try {
+        const posts = await (await getMongoDatabase()).collection<ManagedBlogPost>("blog_posts")
+            .find({}, { projection: { _id: 0 } })
+            .sort({ modifiedAt: -1, publishedAt: -1 })
+            .limit(200)
+            .toArray();
+        res.json({ posts });
+    } catch (error) {
+        req.log.error({ error }, "Could not load admin blog posts");
+        res.status(503).json({ message: "Blog posts are temporarily unavailable." });
+    }
+});
+
+router.post("/admin/blogs", requireAdmin, async (req, res) => {
+    const post = parseBlogPost(req.body);
+    if (!post) {
+        res.status(400).json({ message: "Check the required blog fields and their lengths." });
+        return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (post.status === "published" && !post.publishedAt) post.publishedAt = today;
+    if (post.status === "published") post.modifiedAt = today;
+    const unset = Object.fromEntries(
+        ["seoTitle", "seoDescription", "canonicalUrl", "primaryKeyword", "schemaType", "faqs", "author", "indexable", "publishedAt", "modifiedAt"]
+            .filter((key) => !(key in post))
+            .map((key) => [key, true] as const),
+    );
+    try {
+        await (await getMongoDatabase()).collection<ManagedBlogPost>("blog_posts").updateOne(
+            { id: post.id },
+            { $set: post, $unset: unset, $setOnInsert: { createdAt: new Date() } },
+            { upsert: true },
+        );
+        res.json({ post });
+    } catch (error) {
+        req.log.error({ error }, "Could not save admin blog post");
+        res.status(503).json({ message: "The blog post could not be saved. Check the database connection." });
+    }
+});
+
+router.post("/admin/blog-images", requireAdmin, express.raw({ type: "multipart/form-data", limit: "6mb" }), async (req, res) => {
+    const contentType = req.headers["content-type"] ?? "";
+    const boundary = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType)?.slice(1).find(Boolean)?.trim();
+    const body = req.body;
+    if (!boundary || !Buffer.isBuffer(body)) {
+        res.status(400).json({ message: "Upload an image using a multipart form." });
+        return;
+    }
+    const delimiter = Buffer.from(`--${boundary}`);
+    const headerSeparator = Buffer.from("\r\n\r\n");
+    const start = body.indexOf(delimiter);
+    const headerEnd = start < 0 ? -1 : body.indexOf(headerSeparator, start);
+    const nextPart = headerEnd < 0 ? -1 : body.indexOf(delimiter, headerEnd + headerSeparator.length);
+    if (start < 0 || headerEnd < 0 || nextPart < 0) {
+        res.status(400).json({ message: "The image form data could not be read." });
+        return;
+    }
+    const headers = body.subarray(start + delimiter.length, headerEnd).toString("utf8");
+    if (!/content-disposition:\s*form-data;[^\r\n]*name="image"/i.test(headers)) {
+        res.status(400).json({ message: "Choose an image to upload." });
+        return;
+    }
+    const uploadedType = /^content-type:\s*([^\r\n]+)/im.exec(headers)?.[1]?.trim().toLowerCase();
+    const content = body.subarray(headerEnd + headerSeparator.length, nextPart - 2);
+    const isPng = content.length >= 8 && content[0] === 0x89 && content[1] === 0x50 && content[2] === 0x4e && content[3] === 0x47;
+    const isJpeg = content.length >= 3 && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff;
+    const isWebp = content.length >= 12 && content.toString("ascii", 0, 4) === "RIFF" && content.toString("ascii", 8, 12) === "WEBP";
+    const detectedType = isPng ? "image/png" : isJpeg ? "image/jpeg" : isWebp ? "image/webp" : undefined;
+    if (content.length === 0 || content.length > maxBlogImageBytes) {
+        res.status(413).json({ message: "Images must be between 1 byte and 5 MB." });
+        return;
+    }
+    if (!uploadedType || !allowedBlogImageTypes.has(uploadedType) || detectedType !== uploadedType) {
+        res.status(415).json({ message: "Use a valid JPG, PNG or WebP image." });
+        return;
+    }
+    try {
+        const id = randomUUID();
+        await (await getMongoDatabase()).collection<BlogAsset>("blog_assets").insertOne({
+            id,
+            contentType: uploadedType,
+            bytes: Buffer.from(content),
+            filename: /filename="([^"]*)"/i.exec(headers)?.[1]?.slice(0, 200) ?? "blog-image",
+            createdAt: new Date(),
+        });
+        res.json({ id, url: `/api/blog-images/${id}` });
+    } catch (error) {
+        req.log.error({ error }, "Could not upload blog image");
+        res.status(503).json({ message: "The image could not be uploaded. Check the database connection." });
     }
 });
 

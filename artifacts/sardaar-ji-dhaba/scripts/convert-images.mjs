@@ -16,22 +16,29 @@ async function convertDirectory(directory) {
         }
         if (!/\.(?:jpe?g|png)$/i.test(entry.name)) continue;
         const destination = source.replace(/\.(?:jpe?g|png)$/i, '.webp');
-        await sharp(source).webp({ quality: 82, effort: 5 }).toFile(destination);
+        await sharp(source)
+            .rotate()
+            .resize({ width: 1440, withoutEnlargement: true })
+            .webp({ quality: 80, effort: 5 })
+            .toFile(destination);
     }
 }
 
 await convertDirectory(imageRoot);
 
 const openGraphImages = {
-    'home-1200x630.jpg': 'restaurant/dining-room.jpg',
-    'about-1200x630.jpg': 'restaurant/dining-room.jpg',
+    'home-1200x630.jpg': 'restaurant/signature-thali.jpg',
+    'about-1200x630.jpg': 'restaurant/sardaar-ji-storefront-day.jpg',
     'menu-1200x630.jpg': 'restaurant/signature-thali.jpg',
     'gallery-1200x630.jpg': 'restaurant/dining-room.jpg',
     'locations-1200x630.jpg': 'restaurant/dhaba-exterior.jpg',
     'noida-1200x630.jpg': 'restaurant/dining-room.jpg',
     'prayagraj-1200x630.jpg': 'restaurant/dhaba-exterior.jpg',
-    'success-story-1200x630.jpg': 'restaurant/sardaar-ji-dhaba-franchise.png',
+    'success-story-1200x630.jpg': 'restaurant/sardaar-ji-storefront-evening.jpg',
     'franchise-1200x630.jpg': 'restaurant/sardaar-ji-dhaba-franchise.png',
+    'formats-1200x630.jpg': 'restaurant/celebration-room.jpg',
+    'process-1200x630.jpg': 'restaurant/dining-table-service.jpg',
+    'why-sardaar-ji-1200x630.jpg': 'restaurant/sardaar-ji-storefront-day.jpg',
     'blog-1200x630.jpg': 'blog/restaurant-style-butter-chicken.png',
     'contact-1200x630.jpg': 'restaurant/dining-room.jpg',
 };

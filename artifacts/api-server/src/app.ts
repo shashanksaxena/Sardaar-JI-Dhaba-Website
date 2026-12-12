@@ -5,6 +5,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import adminRouter from "./routes/admin";
 import analyticsRouter from "./routes/analytics";
+import blogRouter from "./routes/blogs";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -44,6 +45,7 @@ app.use("/api", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
+app.use("/api/admin/blogs", express.json({ limit: "220kb" }));
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
@@ -51,5 +53,6 @@ app.use(cookieParser());
 app.use("/api", router);
 app.use("/api", adminRouter);
 app.use("/api", analyticsRouter);
+app.use("/api", blogRouter);
 
 export default app;

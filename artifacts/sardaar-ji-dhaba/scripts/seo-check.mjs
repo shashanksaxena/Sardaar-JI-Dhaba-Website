@@ -85,8 +85,8 @@ for (const url of urls) {
             assert(schema.name && schema.url && schema.telephone, `${route}: Restaurant required field missing`);
             assert(schema.geo === undefined || (Number.isFinite(schema.geo.latitude) && Number.isFinite(schema.geo.longitude)), `${route}: invalid restaurant geo`);
             assert(Array.isArray(schema.servesCuisine) && schema.hasMenu, `${route}: Restaurant schema fields missing`);
-            if (route === '/locations/prayagraj') assert(Array.isArray(schema.openingHoursSpecification), `${route}: verified opening hours missing`);
-            if (route === '/locations/noida') {
+            if (route === '/locations/prayagraj/') assert(Array.isArray(schema.openingHoursSpecification), `${route}: verified opening hours missing`);
+            if (route === '/locations/noida/') {
                 assert(!schema.openingHoursSpecification, `${route}: do not publish unverified opening hours`);
                 assert(Number.isFinite(schema.geo?.latitude) && Number.isFinite(schema.geo?.longitude), `${route}: verified map coordinates missing`);
             }

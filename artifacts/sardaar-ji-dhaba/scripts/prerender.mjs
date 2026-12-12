@@ -102,6 +102,15 @@ try {
     siteUrl = content.brand.siteUrl;
     brandName = content.brand.name;
     const template = await readFile(path.join(outputRoot, 'index.html'), 'utf8');
+    const managedBlogShell = injectJsonLd(applyHead(template, '/blog/managed-content', {
+        title: `Restaurant Business Articles | ${brandName}`,
+        description: 'Practical restaurant and food business articles from Sardaar Ji Dhaba.',
+        image: seo.seoRoutes['/blog'].image,
+        type: 'article',
+    }));
+    const managedBlogShellPath = path.join(outputRoot, 'blog-content-shell');
+    await mkdir(managedBlogShellPath, { recursive: true });
+    await writeFile(path.join(managedBlogShellPath, 'index.html'), managedBlogShell);
     const registeredRoutes = Object.entries(seo.seoRoutes).map(([route, meta]) => ({
         route,
         meta,
@@ -179,9 +188,8 @@ try {
     const redirectLines = Object.entries(redirects.legacyBlogRedirects)
         .filter(([source, destination]) => source.startsWith('/') && (destination.startsWith('/') || destination.startsWith('https://')) && destination !== source)
         .map(([source, destination]) => `${source} ${destination} 301`);
-    if (redirectLines.length > 0) {
-        await writeFile(path.join(outputRoot, '_redirects'), `${redirectLines.join('\n')}\n`);
-    }
+    redirectLines.push('/blog/* /blog-content-shell 200');
+    await writeFile(path.join(outputRoot, '_redirects'), `${redirectLines.join('\n')}\n`);
 
     console.log(`Prerendered ${publicRoutes.length} routes and generated sitemap.xml`);
 } finally {
