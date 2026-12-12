@@ -1,4 +1,5 @@
 import express, { type Express } from "express";
+import { timingSafeEqual } from "node:crypto";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
@@ -10,6 +11,7 @@ import { logger } from "./lib/logger";
 
 const app: Express = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN?.trim();
+const apiProxyToken = process.env.API_PROXY_TOKEN;
 
 app.use(
   pinoHttp({
@@ -30,6 +32,25 @@ app.use(
     },
   }),
 );
+app.use("/api", (req, res, next) => {
+  if (!apiProxyToken) {
+    logger.error("API_PROXY_TOKEN is not configured.");
+    res.status(503).json({ message: "API proxy authentication is not configured." });
+    return;
+  }
+
+  const suppliedToken = Buffer.from(req.get("X-API-Proxy-Token") ?? "");
+  const expectedToken = Buffer.from(apiProxyToken);
+  if (
+    suppliedToken.length !== expectedToken.length ||
+    !timingSafeEqual(suppliedToken, expectedToken)
+  ) {
+    res.status(403).json({ message: "Request is not authorized." });
+    return;
+  }
+
+  next();
+});
 app.use(cors({
   origin: frontendOrigin || false,
   credentials: true,
@@ -40,6 +61,9 @@ app.use((_req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   next();
+});
+app.get("/healthz", (_req, res) => {
+  res.json({ status: "ok" });
 });
 app.use("/api", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");

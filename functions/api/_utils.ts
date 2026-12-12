@@ -2,6 +2,8 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { MongoClient, type Db } from 'mongodb';
 
 export type Env = {
+  API_ORIGIN?: string;
+  API_PROXY_TOKEN?: string;
   MONGODB_URI?: string;
   MONGODB_DATABASE?: string;
   ADMIN_USERNAME?: string;
