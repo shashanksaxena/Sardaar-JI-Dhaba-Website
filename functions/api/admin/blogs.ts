@@ -25,8 +25,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (access instanceof Response) return access;
     const input = await readBlogJson(request);
     if (input instanceof Response) return input;
-    const post = parseBlogPost(input);
-    if (!post) return json({ message: 'Check the required blog fields and their lengths.' }, 400);
+    let validationMessage = 'Check the required blog fields and their lengths.';
+    const post = parseBlogPost(input, (message) => {
+      validationMessage = message;
+    });
+    if (!post) return json({ message: validationMessage }, 400);
 
     const now = new Date().toISOString().slice(0, 10);
     if (post.status === 'published' && !post.publishedAt) post.publishedAt = now;

@@ -32,8 +32,17 @@ export type ManagedBlogPost = {
 const text = (value: unknown, maximum: number) =>
   typeof value === 'string' && value.trim().length <= maximum ? value.trim() : undefined;
 
-export function parseBlogPost(value: unknown): ManagedBlogPost | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+export function parseBlogPost(
+  value: unknown,
+  onInvalid?: (message: string) => void,
+): ManagedBlogPost | undefined {
+  const invalid = (message: string) => {
+    onInvalid?.(message);
+    return undefined;
+  };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return invalid('Blog post data must be an object.');
+  }
   const input = value as Record<string, unknown>;
   const id = text(input.id, 100);
   const title = text(input.title, 180);
@@ -47,14 +56,24 @@ export function parseBlogPost(value: unknown): ManagedBlogPost | undefined {
     : typeof input.body === 'string'
       ? input.body.split(/\r?\n/)
       : undefined;
-  if (
-    !id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
-    !title || title.length < 5 ||
-    !category || !excerpt || !image || !alt || !keywords ||
-    !Array.isArray(bodyInput) || bodyInput.length === 0 || bodyInput.length > 200 ||
-    !bodyInput.every((block) => typeof block === 'string' && block.length <= 10_000) ||
-    (input.status !== 'draft' && input.status !== 'published')
-  ) return undefined;
+  if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+    return invalid('URL slug must use lowercase letters, numbers and hyphens, and be 100 characters or fewer.');
+  }
+  if (!title || title.length < 5) return invalid('Article title must be between 5 and 180 characters.');
+  if (!category) return invalid('Category is required and must be 80 characters or fewer.');
+  if (!excerpt) return invalid('Short summary is required and must be 500 characters or fewer.');
+  if (!image) return invalid('Image URL is required and must be 500 characters or fewer.');
+  if (!alt) return invalid('Image alt text is required and must be 300 characters or fewer.');
+  if (!keywords) return invalid('Add a keyword or primary keyword (up to 1,000 characters).');
+  if (!Array.isArray(bodyInput) || bodyInput.length === 0 || bodyInput.length > 1000) {
+    return invalid('Article body must contain between 1 and 1,000 text blocks.');
+  }
+  if (!bodyInput.every((block) => typeof block === 'string' && block.length <= 20_000)) {
+    return invalid('Each article body block must be 20,000 characters or fewer.');
+  }
+  if (input.status !== 'draft' && input.status !== 'published') {
+    return invalid('Choose whether to save the article as a draft or publish it.');
+  }
 
   const faqsInput = input.faqs === undefined ? [] : input.faqs;
   if (
@@ -63,18 +82,22 @@ export function parseBlogPost(value: unknown): ManagedBlogPost | undefined {
       faq && typeof faq === 'object' &&
       typeof faq.question === 'string' && faq.question.trim().length > 0 && faq.question.length <= 300 &&
       typeof faq.answer === 'string' && faq.answer.trim().length > 0 && faq.answer.length <= 2000)
-  ) return undefined;
+  ) return invalid('FAQs must be an array of up to 30 items; each question may be 300 and each answer 2,000 characters.');
 
   const authorInput = input.author;
   let author: ManagedBlogPost['author'];
   if (authorInput !== undefined) {
-    if (!authorInput || typeof authorInput !== 'object' || Array.isArray(authorInput)) return undefined;
+    if (!authorInput || typeof authorInput !== 'object' || Array.isArray(authorInput)) {
+      return invalid('Author information must be an object with a name and role.');
+    }
     const rawAuthor = authorInput as Record<string, unknown>;
     const name = text(rawAuthor.name, 100);
     const role = text(rawAuthor.role, 120);
     const url = rawAuthor.url === undefined || rawAuthor.url === '' ? undefined : text(rawAuthor.url, 300);
-    if (!name || !role || (rawAuthor.url !== undefined && rawAuthor.url !== '' && !url)) return undefined;
-    if (url && !/^https:\/\//i.test(url)) return undefined;
+    if (!name || !role || (rawAuthor.url !== undefined && rawAuthor.url !== '' && !url)) {
+      return invalid('Author name, role or URL is missing or exceeds its character limit.');
+    }
+    if (url && !/^https:\/\//i.test(url)) return invalid('Author URL must start with https://.');
     author = { name, role, ...(url ? { url } : {}) };
   }
 
@@ -90,20 +113,24 @@ export function parseBlogPost(value: unknown): ManagedBlogPost | undefined {
     (input.primaryKeyword !== undefined && input.primaryKeyword !== '' && !primaryKeyword) ||
     !Array.isArray(secondaryKeywords) ||
     !secondaryKeywords.every((keyword) => typeof keyword === 'string' && keyword.trim().length <= 150)
-  ) return undefined;
+  ) return invalid('SEO title, description or keyword exceeds its character limit.');
 
   const canonicalUrl = input.canonicalUrl === undefined || input.canonicalUrl === ''
     ? undefined
     : text(input.canonicalUrl, 500);
-  if (input.canonicalUrl !== undefined && input.canonicalUrl !== '' && !canonicalUrl) return undefined;
+  if (input.canonicalUrl !== undefined && input.canonicalUrl !== '' && !canonicalUrl) {
+    return invalid('Canonical URL must be 500 characters or fewer.');
+  }
   if (canonicalUrl) {
     try {
-      if (new URL(canonicalUrl).protocol !== 'https:') return undefined;
+      if (new URL(canonicalUrl).protocol !== 'https:') return invalid('Canonical URL must use https://.');
     } catch {
-      return undefined;
+      return invalid('Canonical URL must be a valid https:// URL.');
     }
   }
-  if (input.schemaType !== undefined && input.schemaType !== 'BlogPosting' && input.schemaType !== 'Article') return undefined;
+  if (input.schemaType !== undefined && input.schemaType !== 'BlogPosting' && input.schemaType !== 'Article') {
+    return invalid('Structured data type must be BlogPosting or Article.');
+  }
 
   const publishedAt = input.publishedAt === undefined || input.publishedAt === '' ? undefined : text(input.publishedAt, 10);
   const modifiedAt = input.modifiedAt === undefined || input.modifiedAt === '' ? undefined : text(input.modifiedAt, 10);
@@ -112,7 +139,7 @@ export function parseBlogPost(value: unknown): ManagedBlogPost | undefined {
     (input.publishedAt !== undefined && input.publishedAt !== '' && (!publishedAt || !/^\d{4}-\d{2}-\d{2}$/.test(publishedAt))) ||
     (input.modifiedAt !== undefined && input.modifiedAt !== '' && (!modifiedAt || !/^\d{4}-\d{2}-\d{2}$/.test(modifiedAt))) ||
     !read
-  ) return undefined;
+  ) return invalid('Reading time must be 40 characters or fewer and dates must use YYYY-MM-DD format.');
 
   return {
     id,
