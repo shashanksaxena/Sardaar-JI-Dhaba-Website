@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Calendar, User } from 'lucide-react';
 import { useParams } from 'wouter';
 import { renderBlogContent } from '../../../api-server/src/lib/blog-content';
-import { Link, Meta, PageIntro, Shell } from '@/components/Layout';
+import { Link, Meta, normalizeCanonicalUrl, PageIntro, Shell } from '@/components/Layout';
 import { PhotoArt } from '@/components/OptimizedImage';
 import { stories, type BlogPost } from '@/data/content';
 import { NotFoundPage } from '@/pages/BrandPages';
@@ -187,7 +187,7 @@ export function BlogArticlePage() {
     if (!story || staticStory) return;
     const pageTitle = story.seoTitle ?? story.title;
     const description = story.seoDescription ?? story.excerpt;
-    const canonical = story.canonicalUrl ?? `${window.location.origin}/blog/${story.id}/`;
+    const canonical = normalizeCanonicalUrl(story.canonicalUrl ?? `${window.location.origin}/blog/${story.id}/`);
     const image = story.image.startsWith('http') ? story.image : `${window.location.origin}${story.image}`;
     document.title = pageTitle;
     const previousMeta = new Map<HTMLMetaElement, string | null>();

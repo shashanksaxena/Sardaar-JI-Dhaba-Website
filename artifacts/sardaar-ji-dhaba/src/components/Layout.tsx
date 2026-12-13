@@ -27,7 +27,7 @@ export function canonicalPath(path: string) {
   return `${pathname}/${suffix}`;
 }
 
-function canonicalUrl(value: string) {
+export function normalizeCanonicalUrl(value: string) {
   const url = new URL(value, brand.siteUrl);
   url.pathname = canonicalPath(url.pathname);
   return url.href;
@@ -66,7 +66,7 @@ export function Meta({
 
   useEffect(() => {
     const route = location === '/' ? '/' : location.replace(/\/+$/, '');
-    const canonical = canonicalUrl(canonicalOverride ?? `${brand.siteUrl}${route === '/' ? '/' : `${route}/`}`);
+    const canonical = normalizeCanonicalUrl(canonicalOverride ?? `${brand.siteUrl}${route === '/' ? '/' : `${route}/`}`);
     const pageTitle = seo?.title ?? title;
     const pageDescription = seo?.description ?? description;
     const pageImage = seo?.image ?? image;
