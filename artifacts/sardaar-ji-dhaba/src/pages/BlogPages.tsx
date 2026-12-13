@@ -285,6 +285,7 @@ export function BlogArticlePage() {
         description={articleDescription}
         image={storyImage.src}
         type="article"
+        canonical={story.canonicalUrl}
       />
       <article className="bg-[#F7F1E7] pb-20">
         <header className="mx-auto max-w-4xl px-5 pb-10 pt-12 text-center lg:px-8 lg:pt-16">

@@ -103,15 +103,22 @@ function escapeXml(value: string) {
     .replaceAll("'", '&apos;');
 }
 
+function normalizeCanonicalUrl(value: string) {
+  const url = new URL(value);
+  if (url.pathname !== '/') url.pathname = `${url.pathname.replace(/\/+$/, '')}/`;
+  return url.href;
+}
+
 function withBlogMetadata(html: string, post: Record<string, unknown>, requestUrl: URL) {
   const title = typeof post.seoTitle === 'string' && post.seoTitle ? post.seoTitle : String(post.title);
   const description = typeof post.seoDescription === 'string' && post.seoDescription
     ? post.seoDescription
     : String(post.excerpt);
   const slug = String(post.id);
-  const canonical = typeof post.canonicalUrl === 'string' && post.canonicalUrl
+  const canonicalValue = typeof post.canonicalUrl === 'string' && post.canonicalUrl
     ? post.canonicalUrl
     : `${requestUrl.origin}/blog/${slug}/`;
+  const canonical = normalizeCanonicalUrl(canonicalValue);
   const imagePath = String(post.image);
   const image = new URL(imagePath, requestUrl.origin).href;
   const imageAlt = typeof post.alt === 'string' ? post.alt : title;
@@ -148,12 +155,12 @@ export const onRequest: PagesMiddleware<Env> = async ({ request, env, next }) =>
       for (const { data_json } of result.results) {
         const post = JSON.parse(data_json) as Record<string, unknown>;
         if (post.indexable === false || typeof post.id !== 'string') continue;
-        const canonical = typeof post.canonicalUrl === 'string' && post.canonicalUrl
+        const canonicalValue = typeof post.canonicalUrl === 'string' && post.canonicalUrl
           ? post.canonicalUrl
           : `${requestUrl.origin}/blog/${post.id}/`;
         let canonicalUrl: URL;
         try {
-          canonicalUrl = new URL(canonical);
+          canonicalUrl = new URL(normalizeCanonicalUrl(canonicalValue));
         } catch {
           continue;
         }

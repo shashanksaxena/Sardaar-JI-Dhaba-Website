@@ -27,6 +27,12 @@ export function canonicalPath(path: string) {
   return `${pathname}/${suffix}`;
 }
 
+function canonicalUrl(value: string) {
+  const url = new URL(value, brand.siteUrl);
+  url.pathname = canonicalPath(url.pathname);
+  return url.href;
+}
+
 export function Link(props: ComponentProps<typeof WouterLink>) {
   if (typeof props.href !== 'string') return <WouterLink {...props} />;
   return <WouterLink {...props} href={canonicalPath(props.href)} />;
@@ -47,18 +53,20 @@ export function Meta({
   description = 'Sardaar Ji Dhaba serves authentic Punjabi and North Indian hospitality in Noida and Prayagraj since 2018.',
   image = '/images/og/home-1200x630.jpg',
   type = 'website',
+  canonical: canonicalOverride,
 }: {
   title: string;
   description?: string;
   image?: string;
   type?: string;
+  canonical?: string;
 }) {
   const [location] = useLocation();
   const seo = getSeoMetadata(location);
 
   useEffect(() => {
     const route = location === '/' ? '/' : location.replace(/\/+$/, '');
-    const canonical = `${brand.siteUrl}${route === '/' ? '/' : `${route}/`}`;
+    const canonical = canonicalUrl(canonicalOverride ?? `${brand.siteUrl}${route === '/' ? '/' : `${route}/`}`);
     const pageTitle = seo?.title ?? title;
     const pageDescription = seo?.description ?? description;
     const pageImage = seo?.image ?? image;
@@ -83,7 +91,7 @@ export function Meta({
       document.head.appendChild(canonicalLink);
     }
     canonicalLink.href = canonical;
-  }, [description, image, location, seo, title, type]);
+  }, [canonicalOverride, description, image, location, seo, title, type]);
 
   return null;
 }
