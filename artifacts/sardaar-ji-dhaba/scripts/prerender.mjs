@@ -188,7 +188,6 @@ try {
     const redirectLines = Object.entries(redirects.legacyBlogRedirects)
         .filter(([source, destination]) => source.startsWith('/') && (destination.startsWith('/') || destination.startsWith('https://')) && destination !== source)
         .map(([source, destination]) => `${source} ${destination} 301`);
-    redirectLines.push('/blog/* /blog-content-shell 200');
     await writeFile(path.join(outputRoot, '_redirects'), `${redirectLines.join('\n')}\n`);
 
     console.log(`Prerendered ${publicRoutes.length} routes and generated sitemap.xml`);

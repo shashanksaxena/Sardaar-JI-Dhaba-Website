@@ -16,11 +16,14 @@
   "private": true,
   "dependencies": {
     "@replit/connectors-sdk": "^0.4.1",
-    "mongodb": "^6.21.0"
+    "marked": "^18.4.1",
+    "mongodb": "^6.21.0",
+    "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
     "@rollup/rollup-darwin-arm64": "4.62.3",
     "@types/node": "^25.9.5",
+    "@types/sanitize-html": "^2.16.2",
     "lightningcss-darwin-arm64": "1.32.0",
     "prettier": "^3.9.6",
     "typescript": "~5.9.3",

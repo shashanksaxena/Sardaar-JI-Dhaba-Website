@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Calendar, User } from 'lucide-react';
 import { useParams } from 'wouter';
+import { renderBlogContent } from '../../../api-server/src/lib/blog-content';
 import { Link, Meta, PageIntro, Shell } from '@/components/Layout';
 import { PhotoArt } from '@/components/OptimizedImage';
 import { stories, type BlogPost } from '@/data/content';
@@ -37,53 +38,6 @@ function getStoryImage(story: BlogPost) {
     return { src: '/images/restaurant/dining-room.jpg', alt: 'Dining area at Sardaar Ji Dhaba' };
   }
   return { src: story.image, alt: story.alt };
-}
-
-function renderBlogBody(body: string[]): ReactNode[] {
-  const rendered: ReactNode[] = [];
-  let listItems: string[] = [];
-  let key = 0;
-
-  const flushList = () => {
-    if (listItems.length === 0) return;
-    rendered.push(
-      <ul key={`blog-list-${key++}`} className="list-disc space-y-2 pl-6">
-        {listItems.map((item, index) => (
-          <li key={`${index}-${item}`}>{item}</li>
-        ))}
-      </ul>,
-    );
-    listItems = [];
-  };
-
-  for (const block of body) {
-    for (const rawLine of block.split('\n')) {
-      const line = rawLine.trim();
-      if (!line) continue;
-      if (line.startsWith('- ')) {
-        listItems.push(line.slice(2));
-        continue;
-      }
-      flushList();
-      if (line.startsWith('### ')) {
-        rendered.push(
-          <h3 key={`blog-heading-${key++}`} className="font-display text-2xl text-[#171717]">
-            {line.slice(4)}
-          </h3>,
-        );
-      } else if (line.startsWith('## ')) {
-        rendered.push(
-          <h2 key={`blog-heading-${key++}`} className="font-display text-3xl text-[#171717]">
-            {line.slice(3)}
-          </h2>,
-        );
-      } else {
-        rendered.push(<p key={`blog-paragraph-${key++}`}>{line}</p>);
-      }
-    }
-  }
-  flushList();
-  return rendered;
 }
 
 export function BlogPage() {
@@ -388,7 +342,7 @@ export function BlogArticlePage() {
           />
         </div>
 
-        <div className="mx-auto max-w-3xl px-5 pt-12 lg:px-8">
+        <div className="mx-auto max-w-5xl px-5 pt-12 lg:px-8">
           <div className="space-y-8">
             {story.ingredients && story.ingredients.length > 0 && (
               <section className="rounded-xl border border-[#171717]/10 bg-white p-6 md:p-8">
@@ -434,8 +388,10 @@ export function BlogArticlePage() {
               </section>
             )}
 
-            <section className="prose prose-stone max-w-none rounded-xl border border-[#171717]/10 bg-white p-6 prose-headings:font-display prose-headings:font-semibold prose-p:leading-8 md:p-10">
-              {renderBlogBody(story.body)}
+            <section
+              className="prose prose-stone max-w-none overflow-x-auto rounded-xl border border-[#171717]/10 bg-white p-6 prose-headings:font-display prose-headings:font-semibold prose-p:leading-8 md:p-10 [&_.blog-content-table]:min-w-[680px] [&_.blog-content-table]:border-collapse [&_.blog-content-table]:text-left [&_td]:border [&_td]:border-neutral-300 [&_td]:p-3 [&_th]:border [&_th]:border-neutral-300 [&_th]:bg-[#F7F1E7] [&_th]:p-3 md:p-10"
+              dangerouslySetInnerHTML={{ __html: renderBlogContent(story.body) }}
+            >
             </section>
 
             {story.faqs && story.faqs.length > 0 && (

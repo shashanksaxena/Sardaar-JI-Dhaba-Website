@@ -17,7 +17,7 @@ const app = (
   </ErrorBoundary>
 );
 
-if (rootElement.hasChildNodes()) {
+if (rootElement.hasChildNodes() && rootElement.dataset.managedBlogSsr !== 'true') {
   hydrateRoot(rootElement, app, {
     // Keeps caught errors off reportError(), which would raise the dev overlay.
     onCaughtError: (error, errorInfo) => {
