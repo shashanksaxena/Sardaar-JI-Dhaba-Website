@@ -3,7 +3,8 @@ import { getDatabase, json } from '../_utils';
 import type { Env, PagesFunction } from '../_utils';
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
-  const slug = decodeURIComponent(new URL(request.url).pathname.split('/').pop() ?? '');
+  const pathname = new URL(request.url).pathname.replace(/\/+$/, '');
+  const slug = decodeURIComponent(pathname.split('/').pop() ?? '');
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return json({ message: 'Blog post not found.' }, 404);
   try {
     const requestUrl = new URL(request.url);
