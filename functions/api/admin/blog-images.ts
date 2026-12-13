@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getDatabase, json, requireAdmin, requireSameOrigin } from '../_utils';
+import { json, requireAdmin, requireSameOrigin } from '../_utils';
 import type { Env, PagesFunction } from '../_utils';
 
 const maxImageBytes = 5 * 1024 * 1024;
@@ -31,14 +31,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (detectImageType(bytes) !== file.type) return json({ message: 'The image file type could not be verified.' }, 415);
+    if (!env.BLOG_ASSETS) throw new Error('R2 bucket binding BLOG_ASSETS is not configured.');
     const id = randomUUID();
-    const db = access.db;
-    await db.collection('blog_assets').insertOne({
-      id,
-      contentType: file.type,
-      bytes: Buffer.from(bytes),
-      filename: file.name.slice(0, 200),
-      createdAt: new Date(),
+    await env.BLOG_ASSETS.put(id, bytes, {
+      httpMetadata: { contentType: file.type },
     });
     return json({ id, url: `/api/blog-images/${id}` });
   } catch (error) {

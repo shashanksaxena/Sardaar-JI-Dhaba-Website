@@ -31,12 +31,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ message: 'Invalid analytics event.' }, 400);
   }
   try {
-    await getDatabase(env).then(db => db.collection('analytics_events').insertOne({
+    const data = {
       name,
       path: path.slice(0, 300),
       ...(typeof label === 'string' && label.length <= 120 ? { label } : {}),
-      createdAt: new Date(),
-    }));
+      createdAt: new Date().toISOString(),
+    };
+    await getDatabase(env).prepare(
+      'INSERT INTO analytics_events (name, created_at, data_json) VALUES (?, ?, ?)',
+    ).bind(name, Date.now(), JSON.stringify(data)).run();
     return json({ status: 'accepted' }, 202);
   } catch (error) {
     console.error('Could not save analytics event', error);

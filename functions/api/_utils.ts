@@ -1,11 +1,35 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { MongoClient, type Db } from 'mongodb';
+
+export type D1Value = string | number | null | ArrayBuffer;
+
+export interface D1PreparedStatement {
+  bind(...values: D1Value[]): D1PreparedStatement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[]; success: boolean }>;
+  run(): Promise<{ success: boolean; meta?: { changes?: number } }>;
+}
+
+export interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+}
+
+export interface R2ObjectBody {
+  body: ReadableStream<Uint8Array>;
+  httpMetadata?: { contentType?: string };
+}
+
+export interface R2Bucket {
+  get(key: string): Promise<R2ObjectBody | null>;
+  put(
+    key: string,
+    value: ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array> | string,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
+}
 
 export type Env = {
-  API_ORIGIN?: string;
-  API_PROXY_TOKEN?: string;
-  MONGODB_URI?: string;
-  MONGODB_DATABASE?: string;
+  DB?: D1Database;
+  BLOG_ASSETS?: R2Bucket;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD_HASH?: string;
 };
@@ -15,17 +39,8 @@ export type PagesFunction<Bindings> = (context: {
   env: Bindings;
 }) => Response | Promise<Response>;
 
-type AdminSession = {
-  tokenHash: string;
-  username: string;
-  createdAt: Date;
-  expiresAt: Date;
-};
-
 const sessionCookie = 'sardaar_admin_session';
 const sessionDurationMs = 8 * 60 * 60 * 1000;
-let mongoClient: MongoClient | undefined;
-let mongoConnection: Promise<MongoClient> | undefined;
 
 export function json(data: unknown, status = 200, headers?: HeadersInit) {
   const responseHeaders = new Headers(headers);
@@ -63,30 +78,9 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   }
 }
 
-export async function getDatabase(env: Env): Promise<Db> {
-  if (!env.MONGODB_URI) throw new Error('MONGODB_URI is not configured.');
-  if (!mongoClient) {
-    mongoClient = new MongoClient(env.MONGODB_URI, {
-      maxPoolSize: 5,
-      serverSelectionTimeoutMS: 8_000,
-      connectTimeoutMS: 8_000,
-    });
-    mongoConnection = mongoClient.connect();
-  }
-  const client = mongoClient;
-  const connection = mongoConnection;
-  if (!client || !connection) throw new Error('MongoDB connection could not be initialized.');
-  try {
-    await connection;
-    return client.db(env.MONGODB_DATABASE || 'sardaar_ji_dhaba');
-  } catch (error) {
-    if (mongoClient === client) {
-      mongoClient = undefined;
-      mongoConnection = undefined;
-    }
-    await client.close().catch(() => undefined);
-    throw error;
-  }
+export function getDatabase(env: Env): D1Database {
+  if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  return env.DB;
 }
 
 export function hashToken(token: string) {
@@ -127,11 +121,10 @@ function getCookie(request: Request, name: string) {
 export async function requireAdmin(request: Request, env: Env) {
   const token = getCookie(request, sessionCookie);
   if (!token) return json({ message: 'Admin authentication required.' }, 401);
-  const db = await getDatabase(env);
-  const session = await db.collection<AdminSession>('admin_sessions').findOne({
-    tokenHash: hashToken(token),
-    expiresAt: { $gt: new Date() },
-  });
+  const db = getDatabase(env);
+  const session = await db.prepare(
+    'SELECT token_hash AS tokenHash, username, created_at AS createdAt, expires_at AS expiresAt FROM admin_sessions WHERE token_hash = ? AND expires_at > ?',
+  ).bind(hashToken(token), Date.now()).first<{ tokenHash: string; username: string; createdAt: number; expiresAt: number }>();
   if (!session) return json({ message: 'Admin session expired.' }, 401);
   return { db, session };
 }

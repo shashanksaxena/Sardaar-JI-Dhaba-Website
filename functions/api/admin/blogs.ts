@@ -6,11 +6,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   try {
     const access = await requireAdmin(request, env);
     if (access instanceof Response) return access;
-    const posts = await access.db.collection<ManagedBlogPost>('blog_posts')
-      .find({}, { projection: { _id: 0 } })
-      .sort({ modifiedAt: -1, publishedAt: -1 })
-      .limit(200)
-      .toArray();
+    const result = await access.db.prepare(
+      'SELECT data_json FROM blog_posts ORDER BY COALESCE(modified_at, published_at, created_at) DESC LIMIT 200',
+    ).all<{ data_json: string }>();
+    const posts = result.results.map(({ data_json }) => JSON.parse(data_json) as ManagedBlogPost);
     return json({ posts });
   } catch (error) {
     console.error('Could not load admin blog posts', error);
@@ -33,16 +32,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (post.status === 'published' && !post.publishedAt) post.publishedAt = now;
     if (post.status === 'published') post.modifiedAt = now;
 
-    const unset = Object.fromEntries(
-      ['seoTitle', 'seoDescription', 'canonicalUrl', 'primaryKeyword', 'schemaType', 'faqs', 'author', 'indexable', 'publishedAt', 'modifiedAt']
-        .filter((key) => !(key in post))
-        .map((key) => [key, true] as const),
-    );
-    await access.db.collection<ManagedBlogPost>('blog_posts').updateOne(
-      { id: post.id },
-      { $set: post, $unset: unset, $setOnInsert: { createdAt: new Date() } },
-      { upsert: true },
-    );
+    const nowMs = Date.now();
+    const nowDate = new Date(nowMs).toISOString();
+    const existing = await access.db.prepare('SELECT created_at FROM blog_posts WHERE id = ?')
+      .bind(post.id).first<{ created_at: string }>();
+    const data = JSON.stringify({ ...post, createdAt: existing?.created_at ?? nowDate });
+    await access.db.prepare(
+      `INSERT INTO blog_posts (id, status, published_at, modified_at, created_at, data_json)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         status = excluded.status,
+         published_at = excluded.published_at,
+         modified_at = excluded.modified_at,
+         data_json = excluded.data_json`,
+    ).bind(
+      post.id,
+      post.status,
+      post.publishedAt ?? null,
+      post.modifiedAt ?? null,
+      nowDate,
+      data,
+    ).run();
     return json({ post });
   } catch (error) {
     console.error('Could not save admin blog post', error);

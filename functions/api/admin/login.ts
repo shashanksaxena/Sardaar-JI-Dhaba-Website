@@ -27,13 +27,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   try {
     const token = createSessionToken();
-    const db = await getDatabase(env);
-    await db.collection('admin_sessions').insertOne({
-      tokenHash: hashToken(token),
-      username,
-      createdAt: new Date(),
-      expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000),
-    });
+    const now = Date.now();
+    await getDatabase(env).prepare(
+      'INSERT INTO admin_sessions (token_hash, username, created_at, expires_at) VALUES (?, ?, ?, ?)',
+    ).bind(hashToken(token), username, now, now + 8 * 60 * 60 * 1000).run();
     return json({ status: 'authenticated' }, 200, { 'Set-Cookie': makeSessionCookie(request, token) });
   } catch (error) {
     console.error('Could not create admin session', error);

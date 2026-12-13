@@ -2,5 +2,19 @@
   "name": "sardaar-ji-dhaba-website",
   "compatibility_date": "2026-08-31",
   "compatibility_flags": ["nodejs_compat"],
-  "pages_build_output_dir": "./artifacts/sardaar-ji-dhaba/dist/public"
+  "pages_build_output_dir": "./artifacts/sardaar-ji-dhaba/dist/public",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sardaar-ji-dhaba-data",
+      "database_id": "f5a8fbd1-82a9-4a70-b6cf-f8fe4eb61fbb",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BLOG_ASSETS",
+      "bucket_name": "sardaar-ji-dhaba-blog-assets"
+    }
+  ]
 }

@@ -10,7 +10,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       .find(value => value.startsWith('sardaar_admin_session='))
       ?.slice('sardaar_admin_session='.length);
     if (token) {
-      await getDatabase(env).then(db => db.collection('admin_sessions').deleteOne({ tokenHash: hashToken(token) }));
+      await getDatabase(env).prepare('DELETE FROM admin_sessions WHERE token_hash = ?')
+        .bind(hashToken(token)).run();
     }
     return new Response(null, {
       status: 204,

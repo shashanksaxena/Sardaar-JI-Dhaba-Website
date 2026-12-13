@@ -5,12 +5,13 @@ import { getDatabase } from './_utils';
 
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
   try {
-    const db = await getDatabase(env);
-    const posts = await db.collection<ManagedBlogPost>('blog_posts')
-      .find({ status: 'published' }, { projection: { _id: 0, status: 0 } })
-      .sort({ publishedAt: -1 })
-      .limit(200)
-      .toArray();
+    const result = await getDatabase(env).prepare(
+      "SELECT data_json FROM blog_posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 200",
+    ).all<{ data_json: string }>();
+    const posts = result.results.map(({ data_json }) => {
+      const { status: _status, ...post } = JSON.parse(data_json) as ManagedBlogPost;
+      return post;
+    });
     return json({ posts }, 200, { 'Cache-Control': 'public, max-age=60, s-maxage=300' });
   } catch (error) {
     console.error('Could not load published blog posts', error);

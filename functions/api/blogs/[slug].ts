@@ -6,12 +6,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const slug = decodeURIComponent(new URL(request.url).pathname.split('/').pop() ?? '');
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return json({ message: 'Blog post not found.' }, 404);
   try {
-    const db = await getDatabase(env);
-    const post = await db.collection<ManagedBlogPost>('blog_posts').findOne(
-      { id: slug, status: 'published' },
-      { projection: { _id: 0, status: 0 } },
-    );
-    if (!post) return json({ message: 'Blog post not found.' }, 404);
+    const row = await getDatabase(env).prepare(
+      "SELECT data_json FROM blog_posts WHERE id = ? AND status = 'published' LIMIT 1",
+    ).bind(slug).first<{ data_json: string }>();
+    if (!row) return json({ message: 'Blog post not found.' }, 404);
+    const { status: _status, ...post } = JSON.parse(row.data_json) as ManagedBlogPost;
     return json({ post }, 200, { 'Cache-Control': 'public, max-age=60, s-maxage=300' });
   } catch (error) {
     console.error('Could not load published blog post', error);

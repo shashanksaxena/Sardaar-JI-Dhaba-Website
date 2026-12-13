@@ -5,16 +5,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   try {
     const access = await requireAdmin(request, env);
     if (access instanceof Response) return access;
-    const [inquiries, events, recentInquiries, eventCounts] = await Promise.all([
-      access.db.collection('inquiries').countDocuments(),
-      access.db.collection('analytics_events').countDocuments(),
-      access.db.collection('inquiries').find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(50).toArray(),
-      access.db.collection('analytics_events').aggregate([
-        { $group: { _id: '$name', count: { $sum: 1 } } },
-        { $sort: { count: -1 } },
-      ]).toArray(),
+    const [inquiryCount, eventCount, recentInquiriesResult, eventCountsResult] = await Promise.all([
+      access.db.prepare('SELECT COUNT(*) AS count FROM inquiries').first<{ count: number }>(),
+      access.db.prepare('SELECT COUNT(*) AS count FROM analytics_events').first<{ count: number }>(),
+      access.db.prepare('SELECT data_json FROM inquiries ORDER BY created_at DESC LIMIT 50').all<{ data_json: string }>(),
+      access.db.prepare('SELECT name AS _id, COUNT(*) AS count FROM analytics_events GROUP BY name ORDER BY count DESC').all<{ _id: string; count: number }>(),
     ]);
-    return json({ inquiries, events, eventCounts, recentInquiries });
+    return json({
+      inquiries: inquiryCount?.count ?? 0,
+      events: eventCount?.count ?? 0,
+      eventCounts: eventCountsResult.results,
+      recentInquiries: recentInquiriesResult.results.map(({ data_json }) => JSON.parse(data_json)),
+    });
   } catch (error) {
     console.error('Could not load admin summary', error);
     return json({ message: 'Admin data is temporarily unavailable. Check the database connection.' }, 503);

@@ -139,12 +139,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   try {
     const db = await getDatabase(env);
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-    const duplicate = await db.collection('inquiries').findOne({
-      email,
-      kind,
-      createdAt: { $gte: fiveMinutesAgo },
-    });
+    const now = Date.now();
+    const fiveMinutesAgo = now - 5 * 60 * 1000;
+    const duplicate = await db.prepare(
+      'SELECT id FROM inquiries WHERE email = ? AND kind = ? AND created_at >= ? LIMIT 1',
+    ).bind(email, kind, fiveMinutesAgo).first<{ id: number }>();
 
     if (duplicate) {
       return json(
@@ -153,7 +152,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       );
     }
 
-    await db.collection('inquiries').insertOne({
+    const inquiryData = {
       ...inquiry,
       name: String(body.name).trim(),
       email,
@@ -163,10 +162,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       state: typeof body.state === 'string' ? body.state.trim() : undefined,
       message: trimmedMessage,
       ...(utm ? { utm } : {}),
-      createdAt: new Date(),
-      consentGivenAt: new Date(),
+      createdAt: new Date(now).toISOString(),
+      consentGivenAt: new Date(now).toISOString(),
       consentNoticeVersion: '2026-12-12-v2',
-    });
+    };
+    await db.prepare(
+      'INSERT INTO inquiries (email, kind, created_at, data_json) VALUES (?, ?, ?, ?)',
+    ).bind(email, kind, now, JSON.stringify(inquiryData)).run();
 
     return json({ status: 'saved' }, 201);
   } catch (error) {
